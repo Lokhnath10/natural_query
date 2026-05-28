@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Natural query | NLP-to-SQL Query Studio</title>
+    <!-- Modern Premium Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css">
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Dashboard Header -->
+        <header class="app-header">
+            <div class="header-logo">
+                <div class="logo-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+                <div class="logo-text">
+                    <h1>Natural<span> query</span></h1>
+                    <p class="tagline">Natural Language to SQLite Database Studio</p>
+                </div>
+            </div>
+            <div class="header-controls">
+                <div id="db-status" class="status-indicator">
+                    <span class="status-dot pulsing"></span>
+                    <span class="status-label">SQLite: company.db</span>
+                </div>
+                <button id="btn-settings" class="btn btn-secondary" title="Configure API Key">
+                    <i class="fa-solid fa-gear"></i>
+                    <span>Settings</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <div class="workspace">
+            <!-- Sidebar: Schema Explorer -->
+            <aside class="schema-sidebar">
+                <div class="sidebar-header">
+                    <i class="fa-solid fa-database"></i>
+                    <h2>Database Schema</h2>
+                </div>
+                <p class="sidebar-desc">Explore the active tables and columns available for natural language querying.</p>
+                
+                <div class="sidebar-actions" style="margin-top: 1rem; margin-bottom: 0.5rem;">
+                    <input type="file" id="db-upload-input" accept=".db,.sqlite,.sqlite3,.csv" style="display: none;">
+                    <button id="btn-upload-db" class="btn btn-secondary" style="width: 100%; justify-content: center;">
+                        <i class="fa-solid fa-file-arrow-up"></i>
+                        <span>Upload DB / CSV File</span>
+                    </button>
+                </div>
+                
+                <div id="schema-loader" class="loader-container">
+                    <div class="spinner"></div>
+                    <p>Loading schema...</p>
+                </div>
+
+                <div id="schema-explorer" class="schema-list hidden">
+                    <!-- Tables populated dynamically by app.js -->
+                </div>
+            </aside>
+
+            <!-- Main Panel: Chat & SQL Console -->
+            <main class="console-panel">
+                <div class="console-body">
+                    <!-- Chat History (NLP to SQL conversion and data results) -->
+                    <div id="chat-history" class="chat-container">
+                        <div class="welcome-card">
+                            <div class="welcome-icon">
+                                <i class="fa-solid fa-brain"></i>
+                            </div>
+                            <h2>Welcome to Natural query Studio</h2>
+                            <p>Ask questions in plain English, and our Gemini engine will instantly compile, optimize, and execute SQLite queries against your live database.</p>
+                            
+                            <div class="api-instructions-box">
+                                <i class="fa-solid fa-circle-info"></i>
+                                <div>
+                                    <h4>Get Started: Configure your Gemini API Key</h4>
+                                    <p>Click the <strong>Settings</strong> <i class="fa-solid fa-gear" style="font-size: 0.75rem;"></i> button in the top right to save your key, or manually configure <code>GEMINI_API_KEY</code> in the project's <code>.env</code> file. To clear it when done, open Settings and click <strong>Remove Key</strong>.</p>
+                                </div>
+                            </div>
+                            
+                            <div class="quick-examples">
+                                <h3>Try these sample queries:</h3>
+                                <div class="example-grid">
+                                    <button class="example-btn" data-query="List all employees with their salaries and departments.">
+                                        <i class="fa-solid fa-people-group"></i>
+                                        <span>List all employees with departments</span>
+                                    </button>
+                                    <button class="example-btn" data-query="Who is the highest paid employee in Engineering?">
+                                        <i class="fa-solid fa-money-bill-trend-up"></i>
+                                        <span>Highest paid in Engineering</span>
+                                    </button>
+                                    <button class="example-btn" data-query="What is the total budget for all active projects?">
+                                        <i class="fa-solid fa-chart-pie"></i>
+                                        <span>Total budget for all projects</span>
+                                    </button>
+                                    <button class="example-btn" data-query="Show projects worked on by Julia Roberts along with hours.">
+                                        <i class="fa-solid fa-briefcase"></i>
+                                        <span>Julia Roberts' projects & hours</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sandbox SQL Editor Panel (collapsible, stays at bottom or inside messages) -->
+                    <div id="sql-sandbox" class="sql-sandbox hidden">
+                        <div class="sandbox-header">
+                            <div class="sandbox-title">
+                                <i class="fa-solid fa-terminal"></i>
+                                <span>Active SQL Editor & Executor</span>
+                            </div>
+                            <div class="sandbox-actions">
+                                <span class="sandbox-badge">Read-only SELECT</span>
+                                <button id="btn-close-sandbox" class="btn-icon" style="color: var(--text-muted); font-size: 1.15rem; cursor: pointer; transition: var(--transition-smooth); line-height: 1;" title="Close Editor">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="sandbox-body">
+                            <div class="editor-wrapper">
+                                <textarea id="raw-sql-editor" spellcheck="false" placeholder="SELECT * FROM employees;"></textarea>
+                            </div>
+                            <div class="sandbox-controls">
+                                <button id="btn-run-sql" class="btn btn-primary">
+                                    <i class="fa-solid fa-play"></i>
+                                    <span>Run Custom SQL</span>
+                                </button>
+                                <button id="btn-clear-sql" class="btn btn-secondary">
+                                    <i class="fa-solid fa-eraser"></i>
+                                    <span>Clear</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Input Console Footer -->
+                <footer class="console-footer">
+                    <form id="query-form" class="input-form">
+                        <div class="input-wrapper">
+                            <i class="fa-solid fa-comment-dots input-icon"></i>
+                            <input 
+                                type="text" 
+                                id="natural-query-input" 
+                                autocomplete="off"
+                                placeholder="Ask a question (e.g. 'Show me the total hours worked per project')" 
+                                required
+                            />
+                            <button type="button" id="btn-toggle-sandbox" class="btn btn-secondary" style="border-radius: 20px; font-size: 0.8rem; padding: 0.45rem 1rem; white-space: nowrap;" title="Open SQL Editor">
+                                <i class="fa-solid fa-terminal"></i>
+                                <span>Active SQL Editor</span>
+                            </button>
+                            <button type="submit" id="btn-submit-query" class="btn btn-submit" title="Generate SQL">
+                                <span>Generate</span>
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </form>
+                </footer>
+            </main>
+        </div>
+
+        <!-- Glassmorphism Settings Modal Overlay -->
+        <div id="settings-modal" class="modal-overlay hidden">
+            <div class="modal-content glass-card">
+                <div class="modal-header">
+                    <h2><i class="fa-solid fa-key"></i> Gemini Configuration</h2>
+                    <button id="btn-close-modal" class="btn-close">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p class="settings-desc">To translate natural language into SQL, you need a Google Gemini API Key. Your key is stored in your local session and will be written to <code>.env</code> if permissions allow.</p>
+                    
+                    <div class="input-group">
+                        <label for="api-key-input">Gemini API Key</label>
+                        <div class="api-input-wrapper">
+                            <input type="password" id="api-key-input" placeholder="AIzaSy..." />
+                            <button id="btn-toggle-key-visibility" class="btn-icon" type="button">
+                                <i class="fa-solid fa-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="help-box">
+                        <i class="fa-solid fa-circle-info"></i>
+                        <div>
+                            <h4>Don't have a Gemini API Key?</h4>
+                            <p>You can generate a free developer key in seconds from the <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer">Google AI Studio <i class="fa-solid fa-arrow-up-right-from-square"></i></a>.</p>
+                        </div>
+                    </div>
+
+                    <div id="modal-feedback" class="feedback-msg hidden"></div>
+                </div>
+                <div class="modal-footer" style="justify-content: space-between; width: 100%;">
+                    <button id="btn-remove-settings" class="btn btn-danger" title="Remove saved API Key from system">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Remove Key</span>
+                    </button>
+                    <div style="display: flex; gap: 0.8rem;">
+                        <button id="btn-save-settings" class="btn btn-primary">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>Save Configuration</span>
+                        </button>
+                        <button id="btn-cancel-settings" class="btn btn-secondary">
+                            <span>Cancel</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="/static/app.js"></script>
+</body>
+</html>
